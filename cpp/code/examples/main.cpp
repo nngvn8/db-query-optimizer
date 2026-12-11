@@ -96,7 +96,7 @@ int main() {
     generatePlanDotFile(*ir_root, "ir_plan_agg_opt_l.dot", DotContentType::IR_DATA);
 
     // Put Late Materialization
-    putLateMaterialization(ir_root.get());
+    putLateMaterialization(ir_root);
     generatePlanDotFile(*ir_root, "ir_plan_mat_l.dot", DotContentType::IR_DATA);
 
     // GrandchildrenOptimization

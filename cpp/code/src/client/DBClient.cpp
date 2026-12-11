@@ -387,7 +387,7 @@ void DBClient::runOptimizerPipelinePt2(ASTNode* root, uint64_t planId, const std
         fillMaterializes(ir_root.get());
         break;
     case MaterializeOptTypes::putLateMaterialization:
-        putLateMaterialization(ir_root.get());
+        putLateMaterialization(ir_root);
         break;
     case MaterializeOptTypes::putLateMaterializationsHybrid:
         putLateMaterializationHybrid(ir_root.get());
