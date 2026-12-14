@@ -78,7 +78,7 @@ Generates DOT plan files for all queries in a specified directory using `optimiz
   - `-t, --type <sql|json>`: File format to run (default: `sql`)
   - `-s, --sql`: Convenience flag for `--type sql`
   - `-j, --json`: Convenience flag for `--type json`
-  - `-m, --mat-type <std|lateMat|lateMatHybrid>`: Materialization strategy (default: `lateMatHybrid`)
+  - `-m, --mat-type <std|lateMat|lateMatHybrid|lateMatHybridParental>`: Materialization strategy (default: `lateMatHybrid`)
   - `--gco` / `--no-gco`: Enable / disable grandchild optimization (default: enabled)
   - `--merge-sort` / `--no-merge-sort`: Enable / disable merge subset sort (default: enabled)
   - `--semi-joins` / `--no-semi-joins`: Enable / disable semi-joins optimization (default: disabled)

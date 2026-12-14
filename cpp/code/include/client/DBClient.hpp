@@ -48,7 +48,7 @@ static std::vector<std::pair<std::string, std::string>> runFields {
 static std::vector<std::pair<std::string, std::string>> configFields {
     // CONFIGURATIONS
     {"-genPlanDot", "Generate plan dot files"},
-    {"-matType", "Materialization strategy [std, lateMat, lateMatHybrid]"},
+    {"-matType", "Materialization strategy [std, lateMat, lateMatHybrid, lateMatHybridParental]"},
     {"-mergeSort", "Merge sort into group if all sort-columns in group-columns."},
     {"-semiJoins", "Replace joins with semi-joins if possible."},
     {"-gChildOpt", "Enable grand children optimization (reuse materializations for operation after)."},
@@ -63,7 +63,8 @@ static std::vector<std::pair<std::string, std::string>> configFields {
 enum class MaterializeOptTypes {
     fillMaterializes,
     putLateMaterialization,
-    putLateMaterializationsHybrid
+    putLateMaterializationsHybrid,
+    putLateMaterializationsHybridParental
 };
 
 /**
@@ -99,6 +100,8 @@ struct ClientConfiguration {
             matType = MaterializeOptTypes::putLateMaterialization;
         } else if (type == "lateMatHybrid") {
             matType = MaterializeOptTypes::putLateMaterializationsHybrid;
+        } else if (type == "lateMatHybridParental") {
+            matType = MaterializeOptTypes::putLateMaterializationsHybridParental;
         } else {
             matType = MaterializeOptTypes::fillMaterializes;
         }

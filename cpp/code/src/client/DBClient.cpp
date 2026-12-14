@@ -84,6 +84,9 @@ void DBClient::showDebug() {
     case MaterializeOptTypes::putLateMaterializationsHybrid:
         mat = "putLateMaterializationsHybrid";
         break;
+    case MaterializeOptTypes::putLateMaterializationsHybridParental:
+        mat = "putLateMaterializationsHybridParental";
+        break;
     default:
         break;
     }
@@ -390,7 +393,10 @@ void DBClient::runOptimizerPipelinePt2(ASTNode* root, uint64_t planId, const std
         putLateMaterialization(ir_root);
         break;
     case MaterializeOptTypes::putLateMaterializationsHybrid:
-        putLateMaterializationHybrid(ir_root.get());
+        putLateMaterializationHybrid(ir_root);
+        break;
+    case MaterializeOptTypes::putLateMaterializationsHybridParental:
+        putLateMaterializationHybridParental(ir_root.get());
         break;
     default:
         break;

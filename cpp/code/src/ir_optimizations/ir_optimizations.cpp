@@ -432,7 +432,204 @@ LateMaterializationData putLateMaterialization(std::shared_ptr<PlanNode> node, s
     return LateMaterializationData{allTables, curPos, curMat};
 }
 
-LateMaterializationData putLateMaterializationHybrid(PlanNode* node, std::set<BaseType::TableColumn> columnsNeededLater, const std::vector<BaseType::TableColumn>& inputOfParent) {
+LateMaterializationData putLateMaterializationHybrid(std::shared_ptr<PlanNode> node, std::set<BaseType::TableColumn> columnsNeededLater, const std::vector<BaseType::TableColumn>& inputOfParent) {
+    if (!node) return LateMaterializationData();
+
+    // For fetch nodes just set column names and collect tables below - nothing else
+    if (auto fetchV = node->irData.get_view_if<FetchView>()) {
+        if (fetchV->wasTableBaseNode()) {
+            for (auto& fetchCol : inputOfParent) {
+                if (fetchCol.table.name == fetchV->inputCol().table.name) {
+                    fetchV->inputCol().columnName = fetchCol.columnName;
+                    fetchV->outputCol().columnName = fetchCol.columnName;                    
+                }
+            }
+            // Add the table of this node to tables below
+            return {std::set<BaseType::Table>{fetchV->inputCol().table}, {}, {{fetchV->outputCol(), node}}};
+        }
+        return LateMaterializationData{{}, {}, {{fetchV->outputCol(), node}}};
+    }
+    
+    // Tables below this node (for each sub branch)
+    std::vector<std::set<BaseType::Table>> tablesBelow; 
+
+    // Container for materialized values provided by all direct children
+    std::map<BaseType::TableColumn, std::shared_ptr<PlanNode>> curMat;
+    
+    // Latest position lists generated/updated at this node.
+    std::map<BaseType::Table, std::shared_ptr<PlanNode>> curPos;
+    
+    // Include columns of parent into columnsNeededLater
+    columnsNeededLater.insert(inputOfParent.begin(), inputOfParent.end());
+    
+    std::vector<std::map<BaseType::Table, std::shared_ptr<PlanNode>>> prevPosVec;
+    std::vector<std::map<BaseType::TableColumn, std::shared_ptr<PlanNode>>> prevMatVec;
+    
+    // 1. Retrieve materializations and position lists from children
+    for (const auto& child : node->children) {
+        
+        // ##### RECURSION HERE ######
+        auto [tablesBelowChild, prevPos, prevMat] = putLateMaterializationHybrid(child, columnsNeededLater, node->irData.inputColumns);
+        tablesBelow.push_back(tablesBelowChild);
+        prevPosVec.push_back(prevPos);
+        prevMatVec.push_back(prevMat);
+    }
+
+    // 2. Wire children
+    node->children = {};
+    size_t inputColIdx = 0;
+    size_t posListIdx = node->irData.inputColumns.size();
+    std::vector<std::shared_ptr<PlanNode>> posListChildren;
+    std::vector<BaseType::TableColumn> posListCols;
+    for (auto& inputCol : node->irData.inputColumns) {
+
+        // Have previous mat for this col
+        if (auto idx = containerVectorContains(prevMatVec, inputCol)) {
+            const std::shared_ptr<PlanNode>& matChild = prevMatVec[*idx].at(inputCol);
+            if (matChild->irData.is<FetchOp>()) {
+                inputCol.isBaseColumn = true;
+            }
+            node->children.push_back(matChild);
+        }
+
+        // Use previous pos list for that col
+        else if (auto idx = containerVectorContains(prevPosVec, inputCol.table)) {
+
+            // Create fetch node for the column the operator (e.g./i.e. join) will materialize internally
+            std::shared_ptr<PlanNode> fetchNode = std::make_shared<PlanNode>();
+            fetchNode->irData = FetchView::create(inputCol, false);
+            
+            // Get pos list node
+            const std::shared_ptr<PlanNode>& latestPosListNode = prevPosVec[*idx].at(inputCol.table);
+            
+            // Get pos list column
+            auto colHasTable = [&inputCol] (BaseType::TableColumn col) { return col.table == inputCol.table; };
+            BaseType::TableColumn prevPosListCol = *(latestPosListNode->irData.outputCols | std::views::filter(colHasTable)).begin();
+            
+            // if (node->irData.ableConsumePosList) {
+                
+            //     // Register data nodes
+            //     node->children.push_back(fetchNode);
+            //     inputCol.isBaseColumn = true;
+                
+            //     // Register pos list nodes and cols
+            //     posListChildren.push_back(latestPosListNode);
+            //     posListCols.push_back(prevPosListCol);
+
+            //     // Update mapping from value columns to their position lists
+            //     node->irData.valuePosMap[inputColIdx] = posListIdx;
+            //     posListIdx++;
+            // }
+            // else {
+
+                const BaseType::TableColumn& idxCol = inputCol;                                     // input col to materialize
+                const BaseType::TableColumn& filterCol = prevPosListCol;                            // latest pos list column
+                const BaseType::TableColumn& outputCol = inputCol;                                  // input col of/for this node
+                const std::shared_ptr<PlanNode>& idxChild = fetchNode;                              // node for the fetched data col
+                const std::shared_ptr<PlanNode>& filterChild = latestPosListNode;                   // latest pos list node
+                bool matNodeOutputsPosList = false;                                                 // as we are generating mat data for this node
+                
+                std::shared_ptr<PlanNode> matNode = createMatNode(idxCol, filterCol, outputCol, idxChild, filterChild, matNodeOutputsPosList);
+                MaterializeView(matNode->irData).idxCol().isBaseColumn = true;
+
+                node->children.push_back(matNode);
+                
+                prevMatVec[*idx][inputCol] = matNode;
+            // }
+        }
+        // This should never happen
+        else {
+            std::cout << "Error: Column " << inputCol.table.name << "." << inputCol.columnName << " required but not found in materialization process (matType: late)." << std::endl;
+        }
+        inputColIdx++;
+    }
+    // Append pos list cols and children to node
+    node->irData.inputColumns.insert(node->irData.inputColumns.end(), posListCols.begin(), posListCols.end());
+    node->children.insert(node->children.end(), posListChildren.begin(), posListChildren.end());
+
+    // 3. Update matData and pos lists
+    // 3a. Reuse previous pos lists and mata data
+    if (!node->irData.outputsPosList) {
+        for (auto& prevPos : prevPosVec)
+            curPos.merge(prevPos);
+        
+        for (auto& prevMat : prevMatVec)
+            curMat.merge(prevMat);
+    }
+    // 3b. Update previous pos list and mata data
+    else {
+
+        auto filterColFor = [&](size_t childIdx) -> const BaseType::TableColumn& {
+            bool perChild = node->irData.is<JoinOp>() || node->irData.is<SemiJoinOp>();
+            return node->irData.outputCols[perChild ? childIdx : 0];
+        };
+
+        for (const auto& laterCol : columnsNeededLater) {
+            
+            // Possibly update previous materialization, if
+            // - column is result of map or aggregation or,
+            // - only column of table
+            std::optional<size_t> prevMatVecIdx = containerVectorContains(prevMatVec, laterCol);
+            bool isAggOrMapMatData = laterCol.table.name == "AGG" || laterCol.table.name == "MAP";
+            bool isOnlyColumnOfTableNeededLater = std::ranges::count(columnsNeededLater, laterCol.table, &BaseType::TableColumn::table) == 1;
+            if (prevMatVecIdx && (isAggOrMapMatData || isOnlyColumnOfTableNeededLater)) {
+
+                // Create Materialize Node updating materialization
+                const BaseType::TableColumn& idxCol = laterCol;                                     // mat data to be updated
+                const BaseType::TableColumn& filterCol = filterColFor(*prevMatVecIdx);      // correct filter column this node
+                const BaseType::TableColumn& outputCol = laterCol;                                  // keep data column name
+                const std::shared_ptr<PlanNode>& idxChild = prevMatVec[*prevMatVecIdx][laterCol];   // find mat data child
+                const std::shared_ptr<PlanNode>& filterChild = node;                                // updating filter node is current node
+                bool matNodeOutputsPosList = false;                                                 // as we are updating prev mat data
+                
+                curMat[laterCol] = createMatNode(idxCol, filterCol, outputCol, idxChild, filterChild, matNodeOutputsPosList);
+            }
+            
+            // Update a previous position list, if exists
+            else if (auto prevPosVecIdx = containerVectorContains(prevPosVec, laterCol.table)) {
+                if (curPos.contains(laterCol.table)) continue;
+                std::shared_ptr<PlanNode> prevPosListNode = prevPosVec[*prevPosVecIdx][laterCol.table];
+
+                auto colHasTable = [&laterCol] (BaseType::TableColumn col) { return col.table == laterCol.table; };
+
+                // Create Materialize Node updating materialization
+                const BaseType::TableColumn& idxCol = *(prevPosListNode->irData.outputCols | std::views::filter(colHasTable)).begin(); // column with correct table
+                const BaseType::TableColumn& filterCol = filterColFor(*prevPosVecIdx);   // correct filter column this node
+                const BaseType::TableColumn& outputCol = laterCol;                                  // keep data column name
+                const std::shared_ptr<PlanNode>& idxChild = prevPosListNode;                        // update previous pos list
+                const std::shared_ptr<PlanNode>& filterChild = node;                                // updating filter node is current node
+                bool matNodeOutputsPosList = true;                                                  // as we are updating prev pos list
+                
+                curPos[laterCol.table] = createMatNode(idxCol, filterCol, outputCol, idxChild, filterChild, matNodeOutputsPosList);
+            }
+            // Save this position list of no previous pos list exists
+            else if (containerVectorContains(tablesBelow, laterCol.table)) {
+                if (curPos.contains(laterCol.table)) continue;
+                curPos[laterCol.table] = node;
+            }
+        }
+    }
+
+    // Remember children of the node that provided value/materialized data
+    if (node->irData.outputsMatVals) {            
+        if (auto groupV = node->irData.get_view_if<GroupView>()) {
+            if (groupV->aggResultCol())
+                curMat[*groupV->aggResultCol()] = node;
+        }
+        else {
+            curMat[node->irData.outputCols[0]] = node;
+        }
+    }
+
+    // Merge all Tables
+    std::set<BaseType::Table> allTables;
+    for (const auto& tableSet : tablesBelow)
+        allTables.insert(tableSet.begin(), tableSet.end());
+
+    return LateMaterializationData{allTables, curPos, curMat};
+}
+
+LateMaterializationData putLateMaterializationHybridParental(PlanNode* node, std::set<BaseType::TableColumn> columnsNeededLater, const std::vector<BaseType::TableColumn>& inputOfParent) {
     if (!node) return LateMaterializationData();
     
     // Tables below this node (union of tables found below all children)
@@ -451,7 +648,7 @@ LateMaterializationData putLateMaterializationHybrid(PlanNode* node, std::set<Ba
     for (const auto& child : node->children) {
 
         // ##### RECURSION HERE ######
-        LateMaterializationData matData = putLateMaterializationHybrid(child.get(), columnsNeededLater, node->irData.inputColumns);
+        LateMaterializationData matData = putLateMaterializationHybridParental(child.get(), columnsNeededLater, node->irData.inputColumns);
         std::set<BaseType::Table> tablesBelowChild = matData.tablesBelow;
         
         // REMOVING MERGES REMOVES CRASHES???
