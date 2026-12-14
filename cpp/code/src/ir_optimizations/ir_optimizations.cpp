@@ -506,21 +506,21 @@ LateMaterializationData putLateMaterializationHybrid(std::shared_ptr<PlanNode> n
             auto colHasTable = [&inputCol] (BaseType::TableColumn col) { return col.table == inputCol.table; };
             BaseType::TableColumn prevPosListCol = *(latestPosListNode->irData.outputCols | std::views::filter(colHasTable)).begin();
             
-            // if (node->irData.ableConsumePosList) {
+            if (node->irData.ableConsumePosList && !columnsNeededLater.contains(inputCol)) {
                 
-            //     // Register data nodes
-            //     node->children.push_back(fetchNode);
-            //     inputCol.isBaseColumn = true;
+                // Register data nodes
+                node->children.push_back(fetchNode);
+                inputCol.isBaseColumn = true;
                 
-            //     // Register pos list nodes and cols
-            //     posListChildren.push_back(latestPosListNode);
-            //     posListCols.push_back(prevPosListCol);
+                // Register pos list nodes and cols
+                posListChildren.push_back(latestPosListNode);
+                posListCols.push_back(prevPosListCol);
 
-            //     // Update mapping from value columns to their position lists
-            //     node->irData.valuePosMap[inputColIdx] = posListIdx;
-            //     posListIdx++;
-            // }
-            // else {
+                // Update mapping from value columns to their position lists
+                node->irData.valuePosMap[inputColIdx] = posListIdx;
+                posListIdx++;
+            }
+            else {
 
                 const BaseType::TableColumn& idxCol = inputCol;                                     // input col to materialize
                 const BaseType::TableColumn& filterCol = prevPosListCol;                            // latest pos list column
@@ -535,7 +535,7 @@ LateMaterializationData putLateMaterializationHybrid(std::shared_ptr<PlanNode> n
                 node->children.push_back(matNode);
                 
                 prevMatVec[*idx][inputCol] = matNode;
-            // }
+            }
         }
         // This should never happen
         else {
