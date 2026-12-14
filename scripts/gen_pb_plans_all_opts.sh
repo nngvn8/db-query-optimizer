@@ -21,10 +21,6 @@ tuples=(
     "lateMatHybrid,true,false"
     "lateMatHybrid,false,true"
     "lateMatHybrid,false,false"
-    "lateMatHybridParental,true,true"
-    "lateMatHybridParental,true,false"
-    "lateMatHybridParental,false,true"
-    "lateMatHybridParental,false,false"
 )
 
 for tuple in "${tuples[@]}"; do

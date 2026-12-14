@@ -29,7 +29,7 @@ Options:
   -t, --type <sql|json>         Query format to run: 'sql' or 'json' (default: sql)
   -s, --sql                     Convenience flag for --type sql (default)
   -j, --json                    Convenience flag for --type json
-  -m, --mat-type <type>         Materialization strategy: 'std', 'lateMat', 'lateMatHybrid', 'lateMatHybridParental'
+  -m, --mat-type <type>         Materialization strategy: 'std', 'lateMat', 'lateMatHybrid'
                                 (default: lateMatHybrid)
       --gco                     Enable grandchildren optimization (default: enabled)
       --no-gco                  Disable grandchildren optimization
@@ -145,8 +145,8 @@ if [[ "${FILE_TYPE}" != "sql" && "${FILE_TYPE}" != "json" ]]; then
 fi
 
 # Validate materialization type
-if [[ "${MAT_TYPE}" != "std" && "${MAT_TYPE}" != "lateMat" && "${MAT_TYPE}" != "lateMatHybrid" && "${MAT_TYPE}" != "lateMatHybridParental" ]]; then
-  echo "Error: Unsupported materialization type '${MAT_TYPE}'. Must be 'std', 'lateMat', 'lateMatHybrid', or 'lateMatHybridParental'." >&2
+if [[ "${MAT_TYPE}" != "std" && "${MAT_TYPE}" != "lateMat" && "${MAT_TYPE}" != "lateMatHybrid" ]]; then
+  echo "Error: Unsupported materialization type '${MAT_TYPE}'. Must be 'std', 'lateMat', or 'lateMatHybrid'." >&2
   exit 1
 fi
 
