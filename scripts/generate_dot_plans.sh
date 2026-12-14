@@ -145,8 +145,8 @@ if [[ "${FILE_TYPE}" != "sql" && "${FILE_TYPE}" != "json" ]]; then
 fi
 
 # Validate materialization type
-if [[ "${MAT_TYPE}" != "std" && "${MAT_TYPE}" != "lateMat" && "${MAT_TYPE}" != "lateMatHybrid" ]]; then
-  echo "Error: Unsupported materialization type '${MAT_TYPE}'. Must be 'std', 'lateMat', or 'lateMatHybrid'." >&2
+if [[ "${MAT_TYPE}" != "std" && "${MAT_TYPE}" != "lateMat" && "${MAT_TYPE}" != "lateMatParental" &&  "${MAT_TYPE}" != "lateMatHybrid" ]]; then
+  echo "Error: Unsupported materialization type '${MAT_TYPE}'. Must be 'std', 'lateMat', 'lateMatParental' or 'lateMatHybrid'." >&2
   exit 1
 fi
 
