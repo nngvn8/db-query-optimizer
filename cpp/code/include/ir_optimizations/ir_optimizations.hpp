@@ -53,19 +53,10 @@ void mergeSortIntoGroupIfSubset(std::shared_ptr<PlanNode>* node);
  * @brief Applies the late materialization optimization to the query plan.
  * @param node The root of the query plan to optimize.
  * @param columnsToMaterializeOn A set of columns to materialize on.
- * @param inputOfParent A set of columns that are input to the parent node.
- * @return A LateMaterializationData struct containing data for further optimizations.
- */
-LateMaterializationData putLateMaterialization(PlanNode* node, std::set<BaseType::TableColumn> columnsToMaterializeOn = {}, const std::set<BaseType::TableColumn>& inputOfParent = {});
-
-/**
- * @brief An alternative version of the late materialization optimization.
- * @param node The root of the query plan to optimize.
- * @param columnsToMaterializeOn A set of columns to materialize on.
  * @param inputOfParent A vector of columns that are input to the parent node.
  * @return A LateMaterializationData struct containing data for further optimizations.
  */
-LateMaterializationData putLateMaterializationV2(PlanNode* node, std::set<BaseType::TableColumn> columnsToMaterializeOn = {}, const std::vector<BaseType::TableColumn>& inputOfParent = {});
+LateMaterializationData putLateMaterialization(std::shared_ptr<PlanNode> node, std::set<BaseType::TableColumn> columnsToMaterializeOn = {}, const std::vector<BaseType::TableColumn>& inputOfParent = {});
 
 /**
  * @brief A hybrid version of the late materialization optimization.
@@ -74,7 +65,7 @@ LateMaterializationData putLateMaterializationV2(PlanNode* node, std::set<BaseTy
  * @param inputOfParent A vector of columns that are input to the parent node.
  * @return A LateMaterializationData struct containing data for further optimizations.
  */
-LateMaterializationData putLateMaterializationHybrid(PlanNode* node, std::set<BaseType::TableColumn> columnsToMaterializeOn = {}, const std::vector<BaseType::TableColumn>& inputOfParent = {});
+LateMaterializationData putLateMaterializationHybrid(std::shared_ptr<PlanNode> node, std::set<BaseType::TableColumn> columnsToMaterializeOn = {}, const std::vector<BaseType::TableColumn>& inputOfParent = {});
 
 /**
  * @brief Applies the grandchildren optimization to the query plan.

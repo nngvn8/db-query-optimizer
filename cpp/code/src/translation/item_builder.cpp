@@ -124,20 +124,33 @@ WorkItem ItemBuilder::createFilterItem(const BaseType::TableColumn* inColumn, co
 // JOIN ITEM
 
 WorkItem ItemBuilder::createJoinItem(const JoinNode& node, const std::string& intermediateTableName) {
-    return createJoinItem(node.innerColumn, node.outerColumn, node.iOutputColumn, node.oOutputColumn, node.joinPredicate,
-        intermediateTableName);
+    return createJoinItem(node.innerColumn, node.outerColumn, node.iOutputColumn, node.oOutputColumn, node.joinPredicate, intermediateTableName, node.innerPositionColumn, node.outerPositionColumn);
 }
 
 WorkItem ItemBuilder::createSemiJoinItem(const SemiJoinNode& node, const std::string& intermediateTableName) {
     // For now, translate semijoins to normal Joins since semijoins are not yet available in the processing unit
-    return createJoinItem(node.innerColumn, node.outerColumn, node.iOutputColumn, node.oOutputColumn, node.joinPredicate,
-        intermediateTableName);
+    return createJoinItem(node.innerColumn, node.outerColumn, node.iOutputColumn, node.oOutputColumn, node.joinPredicate, intermediateTableName, node.innerPositionColumn, node.outerPositionColumn);
 }
 
 WorkItem ItemBuilder::createJoinItem(const BaseType::TableColumn* innerColumn, const BaseType::TableColumn* outerColumn,
-    const BaseType::TableColumn* iOutputColumn, const BaseType::TableColumn* oOutputColumn, const CompType* predicate,
-    const std::string& intermediateTableName)
+    const BaseType::TableColumn* iOutputColumn, const BaseType::TableColumn* oOutputColumn, const CompType* predicate, const std::string& intermediateTableName,
+    const BaseType::TableColumn* innerPositionColumn, const BaseType::TableColumn* outerPositionColumn)
 {
+    if (innerPositionColumn || outerPositionColumn) {
+        WorkItem workItem = createWorkItem(OperatorType::OP_HASHJOIN_MAT);
+        auto* joinItem = workItem.mutable_joinmatdata();
+        setTableColumn(joinItem->mutable_innercolumn(), innerColumn, intermediateTableName);
+        setTableColumn(joinItem->mutable_outercolumn(), outerColumn, intermediateTableName);
+        setTableColumn(joinItem->mutable_ioutputcolumn(), iOutputColumn, intermediateTableName);
+        setTableColumn(joinItem->mutable_ooutputcolumn(), oOutputColumn, intermediateTableName);
+        if (innerPositionColumn)
+            setTableColumn(joinItem->mutable_innerpositioncolumn(), innerPositionColumn, intermediateTableName);
+        if (outerPositionColumn)
+            setTableColumn(joinItem->mutable_outerpositioncolumn(), outerPositionColumn, intermediateTableName);
+        joinItem->set_joinpredicate(predicate ? *predicate : CompType::COMP_EQ);
+        return workItem;
+    }
+
     WorkItem workItem = createWorkItem(OperatorType::OP_HASHJOIN); // TODO or MERGEJOIN
     JoinItem* joinItem = workItem.mutable_joindata();
 

@@ -75,7 +75,7 @@ void runPipelines(std::function<std::shared_ptr<PlanNode>()> getTree, const std:
         placeSemiJoins(root.get());
         mergeSortIntoGroupIfSubset(&root);
         moveAggIntoGroup(root.get());
-        putLateMaterializationV2(root.get());
+        putLateMaterialization(root);
         // grandChildrenOptimization(root.get());
         uniqueColNames(root.get());
         irToApiData(root.get());
@@ -91,7 +91,7 @@ void runPipelines(std::function<std::shared_ptr<PlanNode>()> getTree, const std:
         placeSemiJoins(root.get());
         mergeSortIntoGroupIfSubset(&root);
         moveAggIntoGroup(root.get());
-        putLateMaterializationHybrid(root.get());
+        putLateMaterializationHybrid(root);
         grandChildrenOptimization(root.get());
         uniqueColNames(root.get());
         irToApiData(root.get());
