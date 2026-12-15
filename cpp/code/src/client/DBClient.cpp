@@ -364,22 +364,22 @@ void DBClient::runOptimizerPipelinePt2(ASTNode* root, uint64_t planId, const std
     }
 
     ensureCorrectColumnSetup(ir_root);
-    createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan");
+    if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan");
 
     // Place semi joins
     if (config.semiJoins) {
         placeSemiJoins(ir_root.get());
-        createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_semi_j");
+        if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_semi_j");
     }
 
     if (config.mergeSubsetSort) {
         mergeSortIntoGroupIfSubset(&ir_root);
     }
-    createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_merge_sort");
+    if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_merge_sort");
 
     // Move single sum aggregations into group item
     moveAggIntoGroup(ir_root.get());
-    createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_agg_opt");
+    if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_agg_opt");
 
     // Fill Materializes
     switch (config.matType) {
@@ -395,21 +395,22 @@ void DBClient::runOptimizerPipelinePt2(ASTNode* root, uint64_t planId, const std
     default:
         break;
     }
-    createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat");
+    if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat");
 
     // GrandchildrenOptimization
     if (config.grandChildOpt) {
         grandChildrenOptimization(ir_root.get());
-        createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat_gco");
+        if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat_gco");
     }
 
     // Rename columns
     uniqueColNames(ir_root.get());
-    createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat_num");
+    if (config.planDotVerbose) createPlanDotFile(*ir_root, DotContentType::IR_DATA, planId, config, "ir_plan_mat_num");
 
     // Map to Api (Physical) Data
     irToApiData(ir_root.get(), config.inputFile);
-    createPlanDotFile(*ir_root, DotContentType::API_DATA, planId, config, "api_plan");
+    std::string dot_file_name = config.planDotVerbose ? "api_plan" : "";
+    createPlanDotFile(*ir_root, DotContentType::API_DATA, planId, config, dot_file_name);
 
     // Sequentialize
     std::vector<const PlanNode*> sequenced_plan = to_sequence_children_list<PlanNode>(ir_root.get());

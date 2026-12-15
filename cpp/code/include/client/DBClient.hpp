@@ -81,6 +81,7 @@ struct ClientConfiguration {
     int threadPoolSize = 4;
 
     bool planDot = false;
+    bool planDotVerbose = false;
     bool semiJoins = false;
     bool mergeSubsetSort = false;
     bool grandChildOpt = false;

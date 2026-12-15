@@ -18,6 +18,7 @@ int main(int argc, char* argv[]) {
     config.debug = parser.takeParseFlag("-debug");
 
     config.planDot = parser.takeParseFlag("-genPlanDot");
+    config.planDotVerbose = parser.takeParseFlag("-genPlanDotVerbose");
     config.semiJoins = parser.takeParseFlag("-semiJoins");
     config.mergeSubsetSort = parser.takeParseFlag("-mergeSort");
     config.grandChildOpt = parser.takeParseFlag("-gChildOpt");

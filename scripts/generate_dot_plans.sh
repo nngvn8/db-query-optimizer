@@ -12,6 +12,8 @@ ENABLE_GCO=true
 ENABLE_MERGE_SORT=true
 ENABLE_SEMI_JOINS=false
 DEBUG_FLAG=false
+VERBOSE_DOT=false
+DOT_DIR="${ROOT_DIR}/generated/dot-files"
 CLIENT_BIN="${ROOT_DIR}/cpp/build/bin/optimizer-db-client"
 
 usage() {
@@ -39,10 +41,14 @@ Options:
       --no-semi-joins           Disable semi-joins optimization
       --client-bin <path>       Path to optimizer-db-client binary
       --debug                   Enable debug output in optimizer-db-client
+  -v, --verbose                 Generate DOT files for every optimization stage
+                                (default: only the final api_plan)
+      --dot-dir <path>          Directory with the generated DOT files to render as PNGs
+                                (default: generated/dot-files, where the client writes them)
   -h, --help                    Display this help message
 
 Generated files:
-  DOT files are written to generated/dot-files/
+  DOT files are written to ${DOT_DIR}/ and rendered to PNG by dot_to_png.sh
 
 Examples:
   $0                                      # Run all .sql in ssb-queries with default optimizations
@@ -111,6 +117,14 @@ while [[ $# -gt 0 ]]; do
       DEBUG_FLAG=true
       shift
       ;;
+    --dot-dir)
+      DOT_DIR="$2"
+      shift 2
+      ;;
+    -v|--verbose)
+      VERBOSE_DOT=true
+      shift
+      ;;
     -*)
       echo "Error: Unknown option: $1" >&2
       echo "Use --help for usage information." >&2
@@ -169,6 +183,10 @@ if [[ "${DEBUG_FLAG}" == true ]]; then
   CLIENT_ARGS+=("-debug")
 fi
 
+if [[ "${VERBOSE_DOT}" == true ]]; then
+  CLIENT_ARGS+=("-genPlanDotVerbose")
+fi
+
 echo "================================================================"
 echo "DOT Plan Generation"
 echo "Target directory : ${TARGET_DIR}"
@@ -177,6 +195,7 @@ echo "Materialization  : ${MAT_TYPE}"
 echo "Grandchild Opt   : ${ENABLE_GCO}"
 echo "Merge Sort       : ${ENABLE_MERGE_SORT}"
 echo "Semi Joins       : ${ENABLE_SEMI_JOINS}"
+echo "Verbose DOT      : ${VERBOSE_DOT}"
 echo "Client binary    : ${CLIENT_BIN}"
 echo "================================================================"
 
@@ -252,5 +271,6 @@ feed_interactive() {
 
 feed_interactive | "${CLIENT_BIN}" "${CLIENT_ARGS[@]}"
 
-echo ""
+
+bash "${SCRIPT_DIR}/dot_to_png.sh" "${DOT_DIR}"
 echo "DOT plan generation completed successfully."
